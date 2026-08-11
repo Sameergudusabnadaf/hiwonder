@@ -1,12 +1,13 @@
 import serial
 import threading
 import time
-from config import LIDAR_SERIAL_PORT, LIDAR_BAUDRATE
+from config import LIDAR_SERIAL_PORT, LIDAR_BAUDRATE, CANDIDATE_PORTS
 
 class LidarScanner:
     """
     360° LiDAR Driver for MentorPi A1 (Without ROS).
     Parses serial data from the LiDAR and splits readings into 6 spatial sectors.
+    Supports automatic serial port and baudrate detection.
     """
     def __init__(self, port=LIDAR_SERIAL_PORT, baudrate=LIDAR_BAUDRATE):
         self.port = port
@@ -20,18 +21,39 @@ class LidarScanner:
         self.thread = None
 
     def start(self):
-        try:
-            self.ser = serial.Serial(self.port, self.baudrate, timeout=1.0)
-            self.is_running = True
-            self.thread = threading.Thread(target=self._parser_loop, daemon=True)
-            self.thread.start()
-            print(f"[LiDAR] Connected to scanner on {self.port} at {self.baudrate} baud.")
-            return True
-        except Exception as e:
-            print(f"[LiDAR Warning] Serial connection to {self.port} failed: {e}")
-            print("[LiDAR Warning] Entering SIMULATION mode.")
-            self.is_running = False
-            return False
+        # Create a list of ports starting with self.port followed by candidates
+        ports_to_try = [self.port] + [p for p in CANDIDATE_PORTS if p != self.port]
+        
+        print("[LiDAR] Attempting connection to LiDAR scanner...")
+        for p in ports_to_try:
+            # Check standard LiDAR baudrates: 230400 (MS200/LD19) and 115200 (RPLiDAR)
+            for br in [230400, 115200]:
+                try:
+                    ser_test = serial.Serial(p, br, timeout=0.1)
+                    # Allow buffer to fill slightly
+                    time.sleep(0.1)
+                    if ser_test.in_waiting >= 47:
+                        buffer = ser_test.read(100)
+                        # Check for LD19 packet headers: 0x54 followed by 0x2c
+                        for i in range(len(buffer) - 1):
+                            if buffer[i] == 0x54 and buffer[i+1] == 0x2c:
+                                self.ser = ser_test
+                                self.port = p
+                                self.baudrate = br
+                                self.is_running = True
+                                self.thread = threading.Thread(target=self._parser_loop, daemon=True)
+                                self.thread.start()
+                                print(f"[LiDAR] AUTO-DETECTED LiDAR scanner on port: {p} at {br} baud.")
+                                return True
+                    ser_test.close()
+                except Exception:
+                    pass
+
+        # Fallback to simulation mode if none respond
+        print("[LiDAR Warning] LiDAR scanner not detected on any serial port.")
+        print("[LiDAR Warning] Entering SIMULATION mode.")
+        self.is_running = False
+        return False
 
     def _parser_loop(self):
         """Reads raw bytes and decodes packets (designed for standard LD19 / RPLiDAR frame packages)."""

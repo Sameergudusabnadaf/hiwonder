@@ -1,13 +1,20 @@
 # Configuration settings for Hiwonder MentorPi A1 Non-ROS Robot Control
 
-# --- Serial Interfaces (REQUIRES HARDWARE VERIFICATION) ---
+# --- Serial Interfaces ---
 # Main RRC Lite controller board port & speed
 CHASSIS_SERIAL_PORT = '/dev/ttyAMA0'
 CHASSIS_BAUDRATE = 115200
 
-# LiDAR module port & speed (varies by brand: RPLiDAR=115200, LD19=230400)
+# LiDAR module port & speed
 LIDAR_SERIAL_PORT = '/dev/ttyUSB0'
 LIDAR_BAUDRATE = 115200
+
+# Candidate ports to scan for auto-detection
+CANDIDATE_PORTS = [
+    '/dev/ttyUSB0', '/dev/ttyUSB1', '/dev/ttyUSB2',
+    '/dev/ttyAMA0', '/dev/ttyAMA1', '/dev/serial0',
+    'COM1', 'COM2', 'COM3', 'COM4', 'COM5'
+]
 
 # Camera Device Index (OpenCV VideoCapture index)
 CAMERA_INDEX = 1

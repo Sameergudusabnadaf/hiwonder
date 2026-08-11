@@ -1,12 +1,14 @@
 import serial
 import json
 import threading
-from config import CHASSIS_SERIAL_PORT, CHASSIS_BAUDRATE, MAX_MOTOR_PWM
+import time
+from config import CHASSIS_SERIAL_PORT, CHASSIS_BAUDRATE, MAX_MOTOR_PWM, CANDIDATE_PORTS
 
 class MotorController:
     """
     Low-level DC Drive Motor Controller for Hiwonder MentorPi A1.
     Controls the speed of two encoder motors via the RRC Lite STM32 board.
+    Supports automatic serial port detection.
     """
     def __init__(self, port=CHASSIS_SERIAL_PORT, baudrate=CHASSIS_BAUDRATE):
         self.port = port
@@ -17,14 +19,38 @@ class MotorController:
         self.connect()
 
     def connect(self):
-        try:
-            self.ser = serial.Serial(self.port, self.baudrate, timeout=0.1)
-            self.is_connected = True
-            print(f"[Motor] Connected to RRC Lite board on {self.port} at {self.baudrate} baud.")
-        except Exception as e:
-            print(f"[Motor Warning] Failed to connect on {self.port}: {e}")
-            print("[Motor Warning] Entering SIMULATION mode.")
-            self.is_connected = False
+        # Create a list of ports starting with self.port followed by candidates
+        ports_to_try = [self.port] + [p for p in CANDIDATE_PORTS if p != self.port]
+        
+        print("[Motor] Attempting connection to RRC Lite controller...")
+        for p in ports_to_try:
+            try:
+                # Open with small timeout to scan quickly
+                ser_test = serial.Serial(p, self.baudrate, timeout=0.1)
+                
+                # Send status query command
+                test_cmd = json.dumps({"cmd": "get_status"}) + "\n"
+                ser_test.write(test_cmd.encode('utf-8'))
+                ser_test.flush()
+                
+                # Wait briefly and read response
+                time.sleep(0.15)
+                if ser_test.in_waiting:
+                    resp = ser_test.readline().decode('utf-8', errors='ignore').strip()
+                    if "battery" in resp or "left_enc" in resp or "right_enc" in resp:
+                        self.ser = ser_test
+                        self.port = p
+                        self.is_connected = True
+                        print(f"[Motor] AUTO-DETECTED RRC Lite board on port: {p}")
+                        return
+                ser_test.close()
+            except Exception:
+                pass
+
+        # Fallback to simulation mode if none respond
+        print("[Motor Warning] RRC Lite controller not detected on any serial port.")
+        print("[Motor Warning] Entering SIMULATION mode.")
+        self.is_connected = False
 
     def send_command(self, cmd_dict):
         """Encodes and writes command dictionary to the serial port."""

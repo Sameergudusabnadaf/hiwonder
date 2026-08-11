@@ -31,7 +31,7 @@ def system_diagnostic_check():
     # 1. RRC Lite Board
     motor = MotorController()
     if motor.is_connected:
-        print(" -> [OK] Motor Controller serial connection open.")
+        print(f" -> [OK] Motor Controller serial connection open on: {motor.port}")
         motor.close()
     else:
         print(" -> [FAIL] Motor Controller offline. Check wiring at " + CHASSIS_SERIAL_PORT)
@@ -39,7 +39,7 @@ def system_diagnostic_check():
     # 2. Camera V4L2 Device
     cam = ThreadedCamera()
     if cam.start():
-        print(" -> [OK] Camera module initialized.")
+        print(f" -> [OK] Camera module initialized on index: {cam.camera_idx}")
         cam.stop()
     else:
         print(" -> [FAIL] Camera stream offline. Verify USB connection.")
@@ -47,7 +47,7 @@ def system_diagnostic_check():
     # 3. LiDAR Serial Link
     lidar = LidarScanner()
     if lidar.start():
-        print(" -> [OK] LiDAR Scanner connected.")
+        print(f" -> [OK] LiDAR Scanner connected on: {lidar.port} at {lidar.baudrate} baud")
         lidar.stop()
     else:
         print(" -> [FAIL] LiDAR offline. Check USB-to-UART module at " + LIDAR_SERIAL_PORT)
