@@ -10,7 +10,7 @@ LIDAR_SERIAL_PORT = '/dev/ttyUSB0'
 LIDAR_BAUDRATE = 115200
 
 # Camera Device Index (OpenCV VideoCapture index)
-CAMERA_INDEX = 0
+CAMERA_INDEX = 1
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
 
